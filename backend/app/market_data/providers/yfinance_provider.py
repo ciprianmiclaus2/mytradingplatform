@@ -73,6 +73,11 @@ def _finite(value: Any) -> float | None:
     return f if math.isfinite(f) else None
 
 
+def _volume(value: Any) -> int | None:
+    f = _finite(value)
+    return int(f) if f is not None and f >= 0 else None
+
+
 class YFinanceProvider(BaseMarketDataProvider):
     name = "yfinance"
 
@@ -162,6 +167,10 @@ class YFinanceProvider(BaseMarketDataProvider):
                     trading_date=trading_date,
                     close=close,
                     adjusted_close=_finite(row.get("Adj Close")) if has_adj else None,
+                    open=_finite(row.get("Open")),
+                    high=_finite(row.get("High")),
+                    low=_finite(row.get("Low")),
+                    volume=_volume(row.get("Volume")),
                     currency=currency,
                     provider=self.name,
                     fetched_at=fetched_at,

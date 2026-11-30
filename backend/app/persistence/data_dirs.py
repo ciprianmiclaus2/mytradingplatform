@@ -12,7 +12,8 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-# Bump when the persisted data layout or any Parquet schema changes incompatibly.
+# Bump when the persisted data layout or any Parquet schema changes incompatibly. Additive
+# changes to cache datasets (not backed up) are handled by persistence/upgrades.py instead.
 DATA_SCHEMA_VERSION = 1
 
 SCHEMA_VERSION_FILE = Path("metadata") / "schema_version.json"

@@ -67,11 +67,15 @@ class FakeProvider(BaseMarketDataProvider):
                 trading_date=d,
                 close=c,
                 adjusted_close=c * 0.99 if c > 0 else c,
+                open=round(c * 0.995, 6),
+                high=round(c * 1.02, 6),
+                low=round(c * 0.98, 6),
+                volume=1000 + i,
                 currency=self.currency,
                 provider=self.name,
                 fetched_at=FIXED_NOW,
             )
-            for d, c in sorted(self.closes.get(ticker, {}).items())
+            for i, (d, c) in enumerate(sorted(self.closes.get(ticker, {}).items()))
             if start_date <= d <= end_date
         ]
         return HistoricalPrices(ticker=ticker, bars=bars)

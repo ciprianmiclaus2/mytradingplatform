@@ -45,12 +45,21 @@ class TickerSearchResult(_Model):
 
 
 class DailyBar(_Model):
-    """A completed daily session for one ticker."""
+    """A completed daily session for one ticker.
+
+    ``open``, ``high`` and ``low`` are on the same basis as ``close`` (split-adjusted,
+    not dividend-adjusted). They and ``volume`` are optional: older cached sessions
+    and some providers do not have them.
+    """
 
     ticker: str
     trading_date: date
     close: float = Field(description="Regular close (split-adjusted, not dividend-adjusted)")
     adjusted_close: float | None
+    open: float | None = None
+    high: float | None = None
+    low: float | None = None
+    volume: int | None = Field(default=None, description="Shares or contracts traded; 0 when not reported (FX)")
     currency: str
     provider: str
     fetched_at: datetime

@@ -85,9 +85,10 @@ Whenever derived data is written, a SHA-256 fingerprint of its sources is stored
 
 1. Create the directories and check the schema version.
 2. Remove leftover temporary files.
-3. Validate every registered dataset file.
-4. Rebuild stale derived data.
-5. Back up the now-consistent state.
+3. Upgrade older files of cache datasets in place (`persistence/upgrades.py`). This is for additive changes to data that isn't backed up, so the data schema version and existing backups stay valid. Each upgrade only touches files with the old version, so it is safe to re-run after an interruption.
+4. Validate every registered dataset file.
+5. Rebuild stale derived data.
+6. Back up the now-consistent state.
 
 ### Analytical queries
 

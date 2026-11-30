@@ -306,3 +306,25 @@ def test_provider_error_messages_are_brief() -> None:
     assert _brief(ValueError("")) == "ValueError"
     long = _brief(ValueError("x" * 500))
     assert len(long) == 160 and long.endswith("…")
+
+
+def test_history_maps_open_high_low_and_volume(provider: YFinanceProvider) -> None:
+    index = pd.DatetimeIndex([pd.Timestamp(d, tz="Europe/London") for d in ("2026-11-12", "2026-11-13")], name="Date")
+    StubTicker.frame = pd.DataFrame(
+        {"Open": [10.5, 11.0], "High": [11.25, float("nan")], "Low": [10.0, 10.5], "Close": [11.0, 10.75],
+         "Adj Close": [10.9, 10.7], "Volume": [123456.0, -1]},
+        index=index,
+    )
+    bars = provider.get_historical_prices("VOD.L", date(2026, 11, 12), date(2026, 11, 13)).bars
+    assert [(b.open, b.high, b.low, b.close, b.volume) for b in bars] == [
+        (10.5, 11.25, 10.0, 11.0, 123456),
+        (11.0, None, 10.5, 10.75, None),  # missing values stay missing; the service drops partial ranges
+    ]
+    assert isinstance(bars[0].volume, int)
+
+
+def test_history_without_range_columns(provider: YFinanceProvider) -> None:
+    index = pd.DatetimeIndex([pd.Timestamp("2026-11-12", tz="America/New_York")], name="Date")
+    StubTicker.frame = pd.DataFrame({"Close": [5.0]}, index=index)
+    bar = provider.get_historical_prices("X", date(2026, 11, 12), date(2026, 11, 12)).bars[0]
+    assert (bar.open, bar.high, bar.low, bar.volume, bar.adjusted_close) == (None, None, None, None, None)

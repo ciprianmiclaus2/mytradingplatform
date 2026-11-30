@@ -18,11 +18,11 @@ All persisted data lives under `DATA_DIR`. See the [README](../README.md#data-di
 
 | Dataset | Path | Version | Key | Notes |
 |---|---|---|---|---|
-| `close_prices` | `market_data/close_prices/YYYYMMDD.parquet` | 1 | `ticker` | Authoritative historical cache. One file per trading date |
+| `close_prices` | `market_data/close_prices/YYYYMMDD.parquet` | 2 | `ticker` | Authoritative historical cache of daily sessions. One file per trading date |
 | `close_price_coverage` | `market_data/coverage.parquet` | 1 | `ticker, provider, start_date` | Date ranges already fetched |
 | `current_prices` | `market_data/current/current.parquet` (plus archives) | 1 | `ticker, timestamp` | Current-price time series |
 | `ticker_names` | `market_data/names.parquet` | 1 | `ticker` | Company or fund name per ticker (`ticker`, `name`, `updated_at`), from the latest quote that reported one. Shown when hovering a ticker. Rebuilt by refreshing; not backed up |
-| `price_history` | `market_data/history/history.parquet` | 1 | `ticker, trading_date` | Derived from `close_prices`. Rebuildable |
+| `price_history` | `market_data/history/history.parquet` | 2 | `ticker, trading_date` | Derived from `close_prices`. Rebuildable |
 | `portfolios` | `portfolios/portfolios.parquet` | 1 | `id` | Watchlists |
 | `broker_accounts` | `brokers/accounts.parquet` | 1 | `id` | Accounts as last listed by SnapTrade. A cache: rebuilt by refreshing, not backed up |
 | `broker_positions` | `brokers/positions.parquet` | 1 | (none) | Positions per account at its last refresh. A cache, not backed up |
@@ -36,6 +36,8 @@ All persisted data lives under `DATA_DIR`. See the [README](../README.md#data-di
 | trading_date | date32 | no | Session date in the exchange's local time |
 | close | float64 | no | Regular close. Split-adjusted by the provider, not dividend-adjusted. Used for statistics |
 | adjusted_close | float64 | yes | Provider's adjusted close. Stored for reference only |
+| open, high, low | float64 | yes | The session's range, on the same basis and currency as `close`. All three are present or all are null. Null for sessions cached before version 2 that haven't been downloaded again, or when the provider's values are impossible (non-positive, or high below low). Kept as reported when `open` or `close` is slightly outside high–low, which happens for FX pairs |
+| volume | int64 | yes | Shares or contracts traded. Yahoo reports `0` for FX pairs and on some quiet days for futures and indices, so 0 can mean "not reported" |
 | currency | string | no | As reported by the provider. Note that it can be e.g. `GBp` (pence) |
 | provider | string | no | Provider name |
 | fetched_at | timestamp[us, UTC] | no | When the data was retrieved |
@@ -56,6 +58,8 @@ For a given ticker and date:
 | Close row exists | Data available |
 | Inside a covered range, no close row | No data from the provider (weekend, holiday, not yet listed) |
 | Outside every covered range | Not fetched yet |
+
+**Upgrade from version 1:** on the first start with version 2, every version-1 close file is rewritten with null `open`, `high`, `low` and `volume`, `close_price_coverage` is emptied and `price_history` is rebuilt. Emptying coverage makes each ticker's history download again when it is next needed, which fills in the new columns; closes already stored are kept if that download fails. Market data isn't backed up, so the data schema version stays `1`.
 
 A failed provider request is never recorded as covered. Close files are written before coverage, so coverage never claims data that wasn't saved. Dates on or after today's UTC date are never cached, so a partial daily bar is never stored.
 

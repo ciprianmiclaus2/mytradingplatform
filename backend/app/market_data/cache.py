@@ -1,7 +1,8 @@
 """Market data caches stored as Parquet.
 
-* Daily closes: ``market_data/close_prices/YYYYMMDD.parquet`` — one file per
-  trading date, one row per ticker. Authoritative historical cache.
+* Daily bars: ``market_data/close_prices/YYYYMMDD.parquet`` — one file per
+  trading date, one row per ticker: close, adjusted close, and (from schema
+  version 2) open, high, low and volume. Authoritative historical cache.
 * Coverage: ``market_data/coverage.parquet`` — the date ranges already
   requested from a provider per ticker. A date inside a covered range with no
   close row means "no data available" (weekend, holiday, not yet listed); a
@@ -18,17 +19,19 @@ from __future__ import annotations
 import logging
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 import pyarrow as pa
 import pyarrow.compute as pc
+import pyarrow.parquet as pq
 
 from app.market_data.models import DailyBar, PriceQuote, TickerRefreshState
 from app.persistence.derived import DerivedDataset, derived_registry
 from app.persistence.duckdb import ParquetSource, query
 from app.persistence.jsonfile import read_json, write_json
-from app.persistence.parquet import ParquetStore
-from app.persistence.schemas import DatasetSchema, register_dataset
+from app.persistence.parquet import TEMP_PREFIX, ParquetStore, read_parquet_validated
+from app.persistence.schemas import META_VERSION, DatasetSchema, register_dataset
+from app.persistence.upgrades import DatasetUpgrade, upgrade_registry
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +41,7 @@ CLOSE_PRICES_DIR = PurePosixPath("market_data/close_prices")
 CURRENT_DIR = PurePosixPath("market_data/current")
 REFRESH_STATUS_FILE = PurePosixPath("market_data/refresh_status.json")
 
-_CLOSE_FIELDS = [
+_CLOSE_FIELDS_V1 = [
     pa.field("ticker", pa.string(), nullable=False),
     pa.field("trading_date", pa.date32(), nullable=False),
     pa.field("close", pa.float64(), nullable=False),
@@ -47,9 +50,18 @@ _CLOSE_FIELDS = [
     pa.field("provider", pa.string(), nullable=False),
     pa.field("fetched_at", UTC_TS, nullable=False),
 ]
+# Version 2 adds the session's range and volume. Null for sessions cached before
+# version 2 until they are downloaded again, and when the provider has no value.
+_RANGE_FIELDS = [
+    pa.field("open", pa.float64(), nullable=True),
+    pa.field("high", pa.float64(), nullable=True),
+    pa.field("low", pa.float64(), nullable=True),
+    pa.field("volume", pa.int64(), nullable=True),
+]
+_CLOSE_FIELDS = [*_CLOSE_FIELDS_V1[:4], *_RANGE_FIELDS, *_CLOSE_FIELDS_V1[4:]]
 
 CLOSE_PRICES = register_dataset(
-    DatasetSchema("close_prices", 1, pa.schema(_CLOSE_FIELDS), key=("ticker",))
+    DatasetSchema("close_prices", 2, pa.schema(_CLOSE_FIELDS), key=("ticker",))
 )
 
 COVERAGE = register_dataset(
@@ -114,7 +126,7 @@ TICKER_NAMES = register_dataset(
 PRICE_HISTORY = register_dataset(
     DatasetSchema(
         "price_history",
-        1,
+        2,
         pa.schema(_CLOSE_FIELDS),
         key=("ticker", "trading_date"),
         path=PurePosixPath("market_data/history/history.parquet"),
@@ -261,6 +273,61 @@ PRICE_HISTORY_DERIVED = derived_registry.register(
     DerivedDataset(PRICE_HISTORY, (f"{CLOSE_PRICES_DIR}/*.parquet",), build_price_history)
 )
 
+
+
+# -- upgrade from schema version 1 (closes only) ------------------------------------------
+
+_CLOSE_PRICES_V1 = DatasetSchema("close_prices", 1, pa.schema(_CLOSE_FIELDS_V1), key=("ticker",))
+
+
+def _stored_version(path: Path) -> str | None:
+    try:
+        return (pq.read_schema(path).metadata or {}).get(META_VERSION, b"").decode() or None
+    except (OSError, pa.ArrowException):
+        return None  # left for validation to report
+
+
+def upgrade_close_prices(store: ParquetStore) -> int:
+    """Rewrite version-1 close files with empty open/high/low/volume columns.
+
+    Coverage is cleared first, so every ticker's history is downloaded again
+    when next needed and the stored sessions get their range and volume (closes
+    already stored are kept if a download fails). The derived history file is
+    deleted and rebuilt by the startup sequence. Safe to re-run after a crash:
+    coverage is cleared before any close file changes, and only version-1
+    files are touched. Returns the number of files changed.
+    """
+    folder = store.resolve(CLOSE_PRICES_DIR)
+    old = [
+        p for p in sorted(folder.glob("*.parquet"))
+        if not p.name.startswith(TEMP_PREFIX) and _stored_version(p) == "1"
+    ]
+    history_old = store.exists(PRICE_HISTORY) and _stored_version(store.resolve(PRICE_HISTORY.path)) == "1"  # type: ignore[arg-type]
+    if not old and not history_old:
+        return 0
+
+    changed = 0
+    if old:
+        store.write(COVERAGE, COVERAGE.empty_table())
+        changed += 1
+        for path in old:
+            rel = CLOSE_PRICES_DIR / path.name
+            table = read_parquet_validated(path, _CLOSE_PRICES_V1, str(rel))
+            for field in _RANGE_FIELDS:
+                table = table.append_column(field, pa.nulls(table.num_rows, field.type))
+            store.write(CLOSE_PRICES, table, rel)
+            changed += 1
+    if history_old:
+        store.delete(PRICE_HISTORY)
+        changed += 1
+    logger.warning(
+        "close prices upgraded to include open, high, low and volume; history will be downloaded again",
+        extra={"files": len(old)},
+    )
+    return changed
+
+
+upgrade_registry.register(DatasetUpgrade("close_prices_v2", upgrade_close_prices))
 
 # -- ticker names ---------------------------------------------------------------------------
 

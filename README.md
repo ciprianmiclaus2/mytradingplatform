@@ -177,7 +177,7 @@ The backend creates this layout on startup if it doesn't already exist:
 ```text
 $DATA_DIR/
 ├── market_data/
-│   ├── close_prices/        one Parquet file per trading date (YYYYMMDD.parquet), all tickers
+│   ├── close_prices/        one Parquet file per trading date (YYYYMMDD.parquet), all tickers: open, high, low, close, volume
 │   ├── coverage.parquet     date ranges already fetched per ticker
 │   ├── names.parquet        company or fund name per ticker (from quotes)
 │   ├── current/             current-price time series; current.YYYYMMDDHHMMSS.parquet archives

@@ -62,6 +62,30 @@ def _valid_price(value: float | None) -> bool:
     return value is not None and math.isfinite(value) and value > 0
 
 
+def _clean_range(bar: DailyBar) -> DailyBar:
+    """Drop open/high/low or volume values that cannot be right, keeping the close.
+
+    Kept as reported: an open or close slightly outside high-low (FX pairs do this)
+    and zero volume (not reported for FX). Cleared: non-positive or non-finite
+    prices, high below low, negative volume. Open, high and low are kept or
+    cleared together, so a bar has either all three or none.
+    """
+    ohl = (bar.open, bar.high, bar.low)
+    ok = all(_valid_price(v) for v in ohl) and bar.high >= bar.low  # type: ignore[operator]
+    update: dict[str, object] = {}
+    if not ok and any(v is not None for v in ohl):
+        update |= {"open": None, "high": None, "low": None}
+    if bar.volume is not None and bar.volume < 0:
+        update["volume"] = None
+    if update:
+        logger.warning(
+            "invalid daily range dropped",
+            extra={"ticker": bar.ticker, "date": str(bar.trading_date), "fields": sorted(update)},
+        )
+        return bar.model_copy(update=update)
+    return bar
+
+
 class MarketDataService:
     def __init__(
         self,
@@ -189,7 +213,7 @@ class MarketDataService:
                     extra={"ticker": ticker, "date": str(bar.trading_date), "close": bar.close},
                 )
                 raise ProviderError(f"Provider returned an invalid price for {ticker} on {bar.trading_date}", ticker)
-            valid[bar.trading_date] = bar
+            valid[bar.trading_date] = _clean_range(bar)
         return list(valid.values())
 
     def _refresh_history_view(self) -> None:

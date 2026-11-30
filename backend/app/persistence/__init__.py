@@ -12,6 +12,7 @@ from app.persistence.derived import DerivedRegistry, derived_registry
 from app.persistence.locking import DataLock
 from app.persistence.parquet import ParquetStore
 from app.persistence.schemas import registered_datasets
+from app.persistence.upgrades import UpgradeRegistry, upgrade_registry
 
 logger = logging.getLogger(__name__)
 
@@ -34,15 +35,17 @@ def open_persistence(
     backup_retention: int,
     backup_on_startup: bool,
     derived: DerivedRegistry = derived_registry,
+    upgrades: UpgradeRegistry = upgrade_registry,
 ) -> Persistence:
     """Initialise and validate the data directory. Never overwrites incompatible data.
 
     Startup sequence:
       1. create directories / check data schema version;
       2. remove temp files left by an interrupted write;
-      3. validate every registered dataset file (raises on incompatibility);
-      4. rebuild derived datasets whose sources changed (deterministic from sources);
-      5. back up the now-consistent state (skipped if unchanged since the last backup).
+      3. upgrade older files of cache datasets in place (e.g. new optional columns);
+      4. validate every registered dataset file (raises on incompatibility);
+      5. rebuild derived datasets whose sources changed (deterministic from sources);
+      6. back up the now-consistent state (skipped if unchanged since the last backup).
     """
     info = initialise_data_dirs(data_dir)
     lock = DataLock(data_dir, timeout=lock_timeout)
@@ -50,6 +53,7 @@ def open_persistence(
     backups = BackupManager(data_dir, lock, backup_retention)
 
     store.remove_stale_temp_files()
+    upgrades.run_all(store)
     checked = store.validate_registered(registered_datasets())
     logger.info("data files validated", extra={"files": checked})
     missing = set(derived.missing(store))

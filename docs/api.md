@@ -28,7 +28,7 @@ These endpoints never fabricate prices. A ticker with no cached price is listed 
 |---|---|---|
 | `/api/market-data/search?q=&limit=` | GET | Ticker search, normalised. Options are excluded; futures (e.g. `GC=F`) are included. Returns 502 if the provider is unavailable |
 | `/api/market-data/prices?tickers=AAPL,MSFT` | GET | Latest cached prices. Never calls the provider |
-| `/api/market-data/history?ticker=&start=&end=` | GET | Completed daily closes. Missing ranges are fetched once and then served from cache |
+| `/api/market-data/history?ticker=&start=&end=` | GET | Completed daily sessions: `close`, `adjusted_close`, and `open`, `high`, `low`, `volume` (each `null` when not available). Missing ranges are fetched once and then served from cache |
 | `/api/market-data/refresh` | POST | Global refresh: every portfolio's tickers, the tickers held in broker accounts (as of their last SnapTrade refresh) plus `extra_tickers`, once per unique ticker. Does not call SnapTrade. Body (optional): `{"extra_tickers": [...]}`, at most 200. Returns 409 `refresh_in_progress` if a refresh is already running |
 | `/api/market-data/status` | GET | Provider, last refresh result, last successful refresh time |
 

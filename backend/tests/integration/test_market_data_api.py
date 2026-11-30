@@ -77,6 +77,7 @@ def test_history(client: TestClient, fake_provider: FakeProvider) -> None:
     assert len(body["bars"]) == 14
     assert body["bars"][0] == {
         "ticker": "AAPL", "trading_date": str(start), "close": 100.0, "adjusted_close": 99.0,
+        "open": 99.5, "high": 102.0, "low": 98.0, "volume": 1000,
         "currency": "USD", "provider": "fake", "fetched_at": body["bars"][0]["fetched_at"],
     }
     # Second call is served from cache.
