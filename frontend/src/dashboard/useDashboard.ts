@@ -11,7 +11,8 @@ export interface DashboardApi {
   /** False when the layout cannot be saved (storage unavailable). */
   saveOk: boolean
   dismissWarning: () => void
-  addPane: (paneType: string) => void
+  /** Add a pane; `config` is its starting configuration (e.g. from the type's setup dialog). */
+  addPane: (paneType: string, config?: Record<string, unknown>) => void
   /** Add several panes of one type with the given configurations, one tile each. */
   addPanes: (paneType: string, configs: Record<string, unknown>[]) => void
   removePane: (id: string) => void
@@ -38,7 +39,10 @@ export function useDashboard(): DashboardApi {
     saveDashboard(state)
   }, [state])
 
-  const addPane = useCallback((paneType: string) => dispatch({ type: 'addPane', paneType }), [])
+  const addPane = useCallback(
+    (paneType: string, config?: Record<string, unknown>) => dispatch({ type: 'addPane', paneType, config }),
+    [],
+  )
   const addPanes = useCallback(
     (paneType: string, configs: Record<string, unknown>[]) => dispatch({ type: 'addPanes', paneType, configs }),
     [],

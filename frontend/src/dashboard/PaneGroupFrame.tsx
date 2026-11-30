@@ -189,7 +189,11 @@ export function PaneGroupFrame({
           >
             {Body ? (
               <PaneErrorBoundary>
-                <Body pane={pane} onConfigChange={(config) => onConfigChange(pane.id, config)} />
+                <Body
+                  pane={pane}
+                  onConfigChange={(config) => onConfigChange(pane.id, config)}
+                  onRemove={() => setConfirmRemove(pane)}
+                />
               </PaneErrorBoundary>
             ) : (
               <p className="p-4 text-sm text-red-600">Unknown pane type “{pane.type}”.</p>

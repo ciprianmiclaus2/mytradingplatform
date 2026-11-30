@@ -42,7 +42,7 @@ export function Dashboard({ dashboard }: Props) {
     <div ref={containerRef} className="w-full">
       {state.groups.length === 0 ? (
         <div className="m-6 rounded-md border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">
-          The dashboard is empty. Use <strong>Add pane</strong> to add a portfolio, positions or strategy pane.
+          The dashboard is empty. Use <strong>Add pane</strong> to add a portfolio, positions, strategy or web page pane.
         </div>
       ) : (
         mounted && (

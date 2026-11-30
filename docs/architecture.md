@@ -6,7 +6,7 @@ My Trading Platform runs locally as a modular monolith: one FastAPI backend proc
 
 ```text
 api/            HTTP routes: request/response models only, no business logic
-<domain>/       services: portfolio, brokers (SnapTrade), market_data, strategies
+<domain>/       services: portfolio, brokers (SnapTrade), market_data, strategies, web (embed check for the Web page pane; stores nothing)
 persistence/    the only code that reads or writes files in DATA_DIR
 schemas/        shared API models and the error envelope
 ```
@@ -297,10 +297,11 @@ App
 | `panes/broker/` | Positions pane (one broker account, own refresh button), SnapTrade settings dialog |
 | `dashboard/actions.ts` | Context giving dialogs the dashboard's panes and `addPanes` (used to add a pane per account) |
 | `panes/strategy/` | Strategy pane, setup view, schema-driven settings form, ticker sources |
+| `panes/web/` | Web page pane (sandboxed iframe, reload, open, change address, close), its address dialog, URL helpers |
 
 ### Pane types
 
-The registry is the only place that knows the pane types. Adding a type means adding one registry entry with a component that receives `PaneProps {pane, onConfigChange}`, and optionally a `label(pane, {portfolios, strategies, accounts})` function for its automatic tab name (the pane title is used otherwise). The menus, grid, tabs and storage are generic.
+The registry is the only place that knows the pane types. Adding a type means adding one registry entry with a component that receives `PaneProps {pane, onConfigChange, onRemove}`, and optionally a `label(pane, {portfolios, strategies, accounts})` function for its automatic tab name (the pane title is used otherwise), and a `setup` dialog that collects the starting configuration before the pane is added (the Web page pane asks for its address this way). `onRemove` asks the tile to remove the pane, with the same confirmation as the tab's ×. The menus, grid, tabs and storage are generic.
 
 ### Tabs
 

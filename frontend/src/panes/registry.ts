@@ -4,6 +4,9 @@ import { BrokerPositionsPane } from './broker/BrokerPositionsPane'
 import { POSITIONS_PANE } from './broker/constants'
 import { StrategyPane } from './strategy/StrategyPane'
 import type { PaneDefinition } from './types'
+import { WebPageSetup } from './web/WebPageDialog'
+import { WebPagePane } from './web/WebPagePane'
+import { webPageLabel } from './web/url'
 
 /**
  * Available pane types. Adding a pane type means adding one entry here;
@@ -39,6 +42,17 @@ const definitions: PaneDefinition[] = [
     minSize: { w: 4, h: 4 },
     defaultConfig: () => ({}),
     label: strategyLabel,
+  },
+  {
+    type: 'web',
+    title: 'Web page',
+    description: 'Any web page, e.g. a chart or news site (asks for the address)',
+    component: WebPagePane,
+    defaultSize: { w: 6, h: 12 },
+    minSize: { w: 3, h: 4 },
+    defaultConfig: () => ({}),
+    setup: WebPageSetup,
+    label: webPageLabel,
   },
 ]
 

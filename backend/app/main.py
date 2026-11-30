@@ -6,11 +6,12 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.api import brokers, health, market_data, portfolios, strategies
+from app.api import brokers, health, market_data, portfolios, strategies, web
 from app.config import Settings, get_settings
 from app.datasets import load_dataset_modules
 from app.market_data.base import BaseMarketDataProvider
@@ -29,6 +30,7 @@ from app.strategies.engine import StrategyEngine
 from app.strategies.registry import StrategyRegistry, discover_strategies, strategy_registry
 from app.strategies.signals import SignalStore
 from app.schemas.errors import register_error_handlers
+from app.web.embed import EmbedChecker
 
 logger = logging.getLogger(__name__)
 
@@ -41,8 +43,13 @@ def create_app(
     provider: BaseMarketDataProvider | None = None,
     registry: StrategyRegistry | None = None,
     snaptrade: ClientFactory | None = None,
+    web_transport: httpx.BaseTransport | None = None,
 ) -> FastAPI:
-    """Build the app. ``provider``, ``registry`` (strategies) and ``snaptrade`` (client factory) override the defaults (tests)."""
+    """Build the app.
+
+    ``provider``, ``registry`` (strategies), ``snaptrade`` (client factory) and ``web_transport``
+    (for the web pane's embed check) override the defaults (tests).
+    """
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -101,6 +108,7 @@ def create_app(
         redoc_url=None,
     )
     app.state.settings = settings
+    app.state.embed_checker = EmbedChecker(transport=web_transport)
 
     app.add_middleware(
         CORSMiddleware,
@@ -116,6 +124,7 @@ def create_app(
     app.include_router(portfolios.router, prefix=API_PREFIX)
     app.include_router(brokers.router, prefix=API_PREFIX)
     app.include_router(strategies.router, prefix=API_PREFIX)
+    app.include_router(web.router, prefix=API_PREFIX)
     return app
 
 

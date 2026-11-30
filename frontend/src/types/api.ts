@@ -260,3 +260,12 @@ export interface MarketDataStatus {
   last_refresh: RefreshResult | null
   last_successful_refresh_at: string | null
 }
+
+/** GET /web/embed-check: whether a page lets the browser show it inside the app (advisory). */
+export interface EmbedCheck {
+  /** The page that was checked, after redirects. */
+  url: string
+  /** false: the site blocks embedding; null: it could not be checked. */
+  embeddable: boolean | null
+  reason: string | null
+}

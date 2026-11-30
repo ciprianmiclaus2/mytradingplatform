@@ -3,6 +3,7 @@ import type { DashboardApi } from '../dashboard/useDashboard'
 import type { BackendHealthState } from '../hooks/useBackendHealth'
 import { SnapTradeSettingsDialog } from '../panes/broker/SnapTradeSettingsDialog'
 import { paneDefinitions } from '../panes/registry'
+import type { PaneDefinition } from '../panes/types'
 import { dashboardExtraTickers } from '../refresh/dashboardTickers'
 import { useMarketRefresh } from '../refresh/useMarketRefresh'
 import { BackendStatus } from './BackendStatus'
@@ -19,6 +20,7 @@ interface Props {
 export function Header({ dashboard, health, onRetryHealth }: Props) {
   const [confirmReset, setConfirmReset] = useState(false)
   const [snapTradeOpen, setSnapTradeOpen] = useState(false)
+  const [settingUp, setSettingUp] = useState<PaneDefinition | null>(null)
   const { state } = dashboard
   const getExtraTickers = useCallback(() => dashboardExtraTickers(state), [state])
   const refresh = useMarketRefresh(getExtraTickers)
@@ -49,7 +51,7 @@ export function Header({ dashboard, health, onRetryHealth }: Props) {
           key: def.type,
           label: def.title,
           description: def.description,
-          onSelect: () => dashboard.addPane(def.type),
+          onSelect: () => (def.setup ? setSettingUp(def) : dashboard.addPane(def.type)),
         }))}
       />
       <RefreshControl {...refresh} onRefresh={refresh.refresh} />
@@ -57,6 +59,15 @@ export function Header({ dashboard, health, onRetryHealth }: Props) {
         <BackendStatus state={health} onRetry={onRetryHealth} />
       </div>
       {snapTradeOpen && <SnapTradeSettingsDialog onClose={() => setSnapTradeOpen(false)} />}
+      {settingUp?.setup && (
+        <settingUp.setup
+          onCancel={() => setSettingUp(null)}
+          onCreate={(config) => {
+            dashboard.addPane(settingUp.type, config)
+            setSettingUp(null)
+          }}
+        />
+      )}
       {confirmReset && (
         <ConfirmDialog
           title="Reset layout?"

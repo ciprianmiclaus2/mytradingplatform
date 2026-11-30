@@ -10,7 +10,7 @@ const watchlist = portfolio({ tickers: ['AAPL', 'MSFT'], favourites: ['MSFT'] })
 const account = brokerAccount()
 const tech = portfolio({ id: 'pf-two', name: 'Tech', tickers: [] })
 
-const healthy = () =>
+const healthy = (extra: Record<string, unknown> = {}) =>
   mockApi({
     'GET /health': health,
     'GET /market-data/status': { provider: 'fake', last_refresh: null, last_successful_refresh_at: null },
@@ -24,6 +24,7 @@ const healthy = () =>
       const body = req.body as { tickers: string[]; config: object; instance_id?: string }
       return { strategy: 'mean_reversion', instance_id: body.instance_id ?? null, config: body.config, calculated_at: health.server_time, results: body.tickers.map((t) => tickerResult(t)) }
     },
+    ...extra,
   })
 
 const PORTFOLIO = 'Main Portfolio'
@@ -81,6 +82,38 @@ describe('App', () => {
     await expectTabs([PORTFOLIO, POSITIONS, 'New strategy', 'New strategy'])
     expect(saved().panes).toHaveLength(4)
     expect(saved().layouts).toHaveLength(4)
+  })
+
+  it('adds a web page pane after asking for its address, keeps it after a restart, and closes it', async () => {
+    vi.restoreAllMocks()
+    const api = healthy({ 'GET /web/embed-check': (req: MockRequest) => ({ url: req.query.get('url'), embeddable: true, reason: null }) })
+    const { unmount } = render(<App />)
+    await expectTabs([PORTFOLIO, POSITIONS])
+    await userEvent.click(screen.getByRole('button', { name: /Add pane/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Web page/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Add web page' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(tabLabels()).toEqual([PORTFOLIO, POSITIONS]) // cancelled: nothing added
+
+    await userEvent.click(screen.getByRole('button', { name: /Add pane/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Web page/ }))
+    await userEvent.type(screen.getByLabelText('Web address'), 'www.example.com/chart{Enter}')
+    await expectTabs([PORTFOLIO, POSITIONS, 'example.com'])
+    expect(screen.getByTitle('Web page: www.example.com')).toHaveAttribute('src', 'https://www.example.com/chart')
+    expect(saved().panes[2]).toMatchObject({ type: 'web', config: { url: 'https://www.example.com/chart' } })
+
+    // Restart: the pane comes back and the page is loaded again.
+    unmount()
+    const checks = api.find('GET', '/web/embed-check').length
+    render(<App />)
+    await expectTabs([PORTFOLIO, POSITIONS, 'example.com'])
+    expect(screen.getByTitle('Web page: www.example.com')).toHaveAttribute('src', 'https://www.example.com/chart')
+    await waitFor(() => expect(api.find('GET', '/web/embed-check').length).toBeGreaterThan(checks))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Close web page' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Remove pane?' })).getByRole('button', { name: 'Remove' }))
+    expect(tabLabels()).toEqual([PORTFOLIO, POSITIONS])
+    expect(saved().panes).toHaveLength(2)
   })
 
   it('removes a pane only after confirmation', async () => {

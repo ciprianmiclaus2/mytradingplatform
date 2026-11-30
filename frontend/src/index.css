@@ -1,1 +1,7 @@
 @import "tailwindcss";
+
+/* While a tile is dragged or resized (react-grid-layout shows a placeholder),
+   embedded pages must not capture the mouse, or the drag stops over them. */
+.react-grid-layout:has(.react-grid-placeholder) iframe {
+  pointer-events: none;
+}

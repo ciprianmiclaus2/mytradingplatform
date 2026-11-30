@@ -6,7 +6,7 @@ import type { DashboardState, Pane, PaneGroup, PaneLayout } from './types'
 export { GRID_COLS, MINIMISED_HEIGHT } from './grid'
 
 export type DashboardAction =
-  | { type: 'addPane'; paneType: string; id?: string; groupId?: string }
+  | { type: 'addPane'; paneType: string; id?: string; groupId?: string; config?: Record<string, unknown> }
   /** Several panes of one type, each in its own tile, two tiles per row. */
   | { type: 'addPanes'; paneType: string; configs: Record<string, unknown>[] }
   | { type: 'removePane'; id: string }
@@ -98,7 +98,7 @@ function sameLayouts(a: PaneLayout[], b: PaneLayout[]): boolean {
 export function dashboardReducer(state: DashboardState, action: DashboardAction): DashboardState {
   switch (action.type) {
     case 'addPane':
-      return createPane(state, action.paneType, action.id, action.groupId)
+      return createPane(state, action.paneType, action.id, action.groupId, action.config)
 
     case 'addPanes': {
       const def = getPaneDefinition(action.paneType)

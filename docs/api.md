@@ -191,6 +191,21 @@ All values are calculated in the backend, with decimal arithmetic.
 
 `incomplete` is `true` when some positions have no price, cost or daily change; those are left out of the affected totals. Positions without a currency are not totalled.
 
+## Web pages
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/web/embed-check?url=&origin=` | GET | Whether the page at `url` lets a browser show it in a frame on `origin` (the app's own address, e.g. `http://localhost:5173`). Advisory; used by the Web page pane |
+
+The backend fetches the page (following up to 5 redirects, 8-second timeout) and applies the browser's rules to its headers: `Content-Security-Policy: frame-ancestors` when present, otherwise `X-Frame-Options` (`DENY`, or `SAMEORIGIN` from another origin, block it). The page itself is never shown through the backend; the browser loads it directly.
+
+```json
+{"url": "https://finance.yahoo.com/quote/AAPL/", "embeddable": false,
+ "reason": "The site only allows being embedded by: 'self' https://www.aol.com https://www.aol.co.uk and 10 more"}
+```
+
+`embeddable` is `null` when the site could not be checked (unreachable, or it answered with an HTTP error); the pane then just shows it. `url` is the address after redirects. A `url` or `origin` that is not an http(s) address returns `400`; a missing one returns `422`.
+
 ## Strategies
 
 Strategies are generic: adding one needs no new endpoint.
